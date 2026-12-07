@@ -1,0 +1,8 @@
+{
+  "name": "Nasser 1.0 - AI Model & Chat Workspace",
+  "description": "Nasser 1.0 100B-parameter Transformer AI workspace running on Google Cloud servers with ChatGPT-style persistent memory and 128K context.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

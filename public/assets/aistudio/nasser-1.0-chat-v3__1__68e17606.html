@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nasser 1.0 — Modelo de IA (70M Grounded)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .app-layout {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .chat-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      min-width: 0;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+    }
+
+    .badge {
+      background: #1e293b;
+      color: #93c5fd;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+      font-weight: 600;
+    }
+
+    .ctrl-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .ctrl-btn:hover {
+      background: #334155;
+      border-color: #475569;
+    }
+
+    .ctrl-btn.danger:hover {
+      background: #7f1d1d;
+      border-color: #ef4444;
+      color: #fecaca;
+    }
+
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      margin: 14px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg {
+      padding: 12px 16px;
+      border-radius: 10px;
+      max-width: 82%;
+      line-height: 1.5;
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: #2563eb;
+      color: #ffffff;
+      border-bottom-right-radius: 2px;
+    }
+
+    .msg.ai {
+      align-self: flex-start;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-bottom-left-radius: 2px;
+    }
+
+    .msg.ai.nonsense {
+      border-color: #f59e0b;
+      background: #1c1917;
+      color: #fef3c7;
+    }
+
+    .msg pre {
+      background: #020617;
+      padding: 10px;
+      border-radius: 6px;
+      margin-top: 8px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      color: #38bdf8;
+      border: 1px solid #1e293b;
+    }
+
+    .quick-prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .quick-btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .quick-btn:hover {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+
+    .input-form {
+      display: flex;
+      gap: 10px;
+    }
+
+    .input-form input {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .input-form input:focus {
+      border-color: #3b82f6;
+    }
+
+    .input-form button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 0 22px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .input-form button:hover {
+      background: #1d4ed8;
+    }
+
+    /* Right-Side Conversation Manager */
+    .conversation-sidebar {
+      width: 300px;
+      background: #020617;
+      border-left: 1px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #1e293b;
+      margin-bottom: 10px;
+    }
+
+    .sidebar-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+
+    .save-status {
+      font-size: 0.72rem;
+      color: #34d399;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .new-chat-form {
+      margin: 0;
+    }
+
+    .new-chat-btn {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .new-chat-btn:hover {
+      background: #1d4ed8;
+    }
+
+    .conversation-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .conv-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      transition: all 0.15s;
+    }
+
+    .conv-item:hover {
+      background: #1e293b;
+    }
+
+    .conv-item.active {
+      background: #1e293b;
+      border-color: #3b82f6;
+    }
+
+    .conv-select-form {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+    }
+
+    .conv-select-btn {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      text-align: left;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 2px 0;
+    }
+
+    .conv-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .conv-action-form {
+      display: inline-flex;
+      margin: 0;
+    }
+
+    .conv-action-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 4px;
+      border-radius: 4px;
+    }
+
+    .conv-action-btn:hover {
+      background: #334155;
+      color: #f8fafc;
+    }
+
+    .conv-action-btn.delete:hover {
+      background: #7f1d1d;
+      color: #fecaca;
+    }
+
+    .rename-form {
+      display: flex;
+      flex: 1;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .rename-input {
+      flex: 1;
+      min-width: 0;
+      background: #020617;
+      border: 1px solid #3b82f6;
+      color: #f8fafc;
+      font-size: 0.82rem;
+      padding: 4px 6px;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    .rename-save-btn {
+      background: #16a34a;
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    @media (max-width: 768px) {
+      .app-layout {
+        flex-direction: column;
+      }
+      .conversation-sidebar {
+        width: 100%;
+        height: 220px;
+        border-left: none;
+        border-top: 1px solid #1e293b;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <main class="chat-main">
+      <header>
+        <h1>Nasser 1.0 | Modelo de IA</h1>
+        <div class="header-meta">
+          <span class="badge">70,426,624 Params</span>
+          <span class="badge">124 Fatos + Code (PY/HTML/JS/GO)</span>
+          <button type="button" id="exportBtn" class="ctrl-btn">Exportar Modelo (.json)</button>
+          <button type="button" id="importBtn" class="ctrl-btn">Importar Modelo</button>
+          <input type="file" id="importFileInput" accept=".json" style="display: none;" />
+          <button type="button" id="clearChatBtn" class="ctrl-btn danger">Limpar Chat</button>
+        </div>
+      </header>
+
+      <div id="chatBox" class="chat-box"></div>
+
+      <div class="quick-prompts">
+        <button type="button" class="quick-btn" data-prompt="Quem é você?">Quem é você?</button>
+        <button type="button" class="quick-btn" data-prompt="Criador e Participante">Criador e Participante</button>
+        <button type="button" class="quick-btn" data-prompt="Código Python">Código Python</button>
+        <button type="button" class="quick-btn" data-prompt="Código HTML">Código HTML</button>
+        <button type="button" class="quick-btn" data-prompt="Código JS">Código JS</button>
+        <button type="button" class="quick-btn" data-prompt="Código Go">Código Go</button>
+      </div>
+
+      <form id="chatForm" class="input-form" autocomplete="off">
+        <input type="text" id="userInput" placeholder="Digite sua mensagem ou pergunte algo..." required />
+        <button type="submit" id="sendBtn">Enviar</button>
+      </form>
+    </main>
+
+    <aside class="conversation-sidebar">
+      <div class="sidebar-header">
+        <h2>Conversas</h2>
+        <form id="newChatForm" class="new-chat-form">
+          <button type="submit" id="newChatBtn" class="new-chat-btn">+ Nova</button>
+        </form>
+      </div>
+      <div id="saveStatus" class="save-status">● Salvamento automático ativo</div>
+      <div id="conversationList" class="conversation-list"></div>
+    </aside>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "nasser_1_0_state_v3";
+
+    const DEFAULT_KNOWLEDGE = {
+      modelName: "Nasser 1.0",
+      params: "70,426,624",
+      factsCount: 124,
+      responses: {
+        "quem é você?": "Eu sou o Nasser 1.0, um modelo de IA fundamentado (70M Grounded) com 70.426.624 parâmetros e 124 fatos estruturados, além de suporte nativo para geração de código em Python, HTML, JavaScript e Go.",
+        "criador e participante": "O Nasser 1.0 foi projetado como uma arquitetura experimental de 70M parâmetros focada em respostas rápidas, grounded facts e síntese de código multi-linguagem.",
+        "código python": "Aqui está um exemplo em Python:\n```python\ndef saudacao(nome: str) -> str:\n    return f'Olá, {nome}! Nasser 1.0 online.'\n\nprint(saudacao('Desenvolvedor'))\n```",
+        "código html": "Aqui está uma estrutura HTML5 básica:\n```html\n<!DOCTYPE html>\n<html lang='pt-BR'>\n<head><title>Nasser 1.0</title></head>\n<body><h1>Olá Mundo!</h1></body>\n</html>\n```",
+        "código js": "Aqui está um exemplo moderno em JavaScript:\n```javascript\nconst calcularMedia = (nums) => nums.reduce((a, b) => a + b, 0) / nums.length;\nconsole.log(calcularMedia([10, 20, 30]));\n```",
+        "código go": "Aqui está um exemplo em Go:\n```go\npackage main\nimport \"fmt\"\nfunc main() {\n    fmt.Println(\"Nasser 1.0 em Go!\")\n}\n```"
+      }
+    };
+
+    let state = loadState();
+    let editingConvId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.conversations && Object.keys(parsed.conversations).length > 0) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn("Falha ao ler localStorage, iniciando estado limpo.", e);
+      }
+
+      const initialId = "conv_" + Date.now();
+      return {
+        currentConvId: initialId,
+        knowledge: DEFAULT_KNOWLEDGE,
+        conversations: {
+          [initialId]: {
+            id: initialId,
+            title: "Nova Conversa",
+            updatedAt: Date.now(),
+            messages: [
+              {
+                sender: "ai",
+                text: "Olá! Sou o Nasser 1.0 (70,426,624 Params). Suas conversas são salvas automaticamente à direita. Como posso ajudar?",
+                isNonsense: false
+              }
+            ]
+          }
+        }
+      };
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const statusEl = document.getElementById("saveStatus");
+        const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        statusEl.textContent = `● Salvo automaticamente às ${now}`;
+      } catch (e) {
+        console.error("Erro ao salvar no localStorage:", e);
+      }
+    }
+
+    function analyzeNonsense(input) {
+      const clean = input.trim();
+      if (!clean) return null;
+      const lower = clean.toLowerCase();
+
+      // 1. Risadas / Laughter (hahahahaha, kkkkkk, rsrsrs, hehe)
+      if (/^(ha){3,}h?$/i.test(clean) || /^(he){3,}h?$/i.test(clean) || /^(rs){3,}$/i.test(clean) || /^k{4,}$/i.test(clean)) {
+        return `Parece que você está rindo ("${clean}")! Fico feliz pelo bom humor, mas não detectei uma pergunta ou comando para processar.`;
+      }
+
+      // 2. Teclas repetidas / Stuck key
+      const repeatMatch = clean.match(/(.)\1{4,}/);
+      if (repeatMatch) {
+        return `Você repetiu o caractere "${repeatMatch[1]}" várias vezes seguidas. Parece que uma tecla ficou presa ou você está testando como eu reajo a entradas repetitivas.`;
+      }
+
+      // 3. Sequências de teclado / Keyboard smash
+      const rows = ["qwertyuiop", "asdfghjklç", "zxcvbnm", "1234567890"];
+      for (const row of rows) {
+        for (let i = 0; i <= row.length - 4; i++) {
+          const seq = row.slice(i, i + 4);
+          const rev = seq.split("").reverse().join("");
+          if (lower.includes(seq) || lower.includes(rev)) {
+            return `Detectei uma sequência física do teclado ("${seq}"). Parece que você deslizou os dedos pelas teclas para testar se estou respondendo.`;
+          }
+        }
+      }
+
+      // 4. Apenas símbolos ou pontuação
+      if (/^[^a-zA-ZÀ-ÿ0-9]+$/.test(clean)) {
+        return `Você enviou apenas símbolos ("${clean}"). Como não há palavras ou números, interpreto isso como uma expressão abstrata ou teste de caracteres.`;
+      }
+
+      // 5. Falta de vogais / Consoantes impossíveis
+      const lettersOnly = lower.replace(/[^a-zà-ÿ]/g, "");
+      if (lettersOnly.length >= 5) {
+        const vowels = (lettersOnly.match(/[aeiouáéíóúâêîôûãõ]/g) || []).length;
+        const ratio = vowels / lettersOnly.length;
+        const longConsonants = /[bcdfghjklmnpqrstvwxyz]{5,}/.test(lettersOnly);
+        if (ratio < 0.15 || longConsonants) {
+          return `Analisei "${clean}" e notei ausência quase total de vogais ou um bloco impronunciável de consoantes. Isso indica digitação aleatória ou mãos deslocadas no teclado.`;
+        }
+      }
+
+      // 6. Alternância caótica de maiúsculas/minúsculas
+      const switches = (clean.match(/[a-z][A-Z]|[A-Z][a-z]/g) || []).length;
+      if (clean.length >= 6 && switches >= 4) {
+        return `Você alternou maiúsculas e minúsculas de forma irregular ("${clean}"), o que costuma ser um teste de estresse de tokenização ou sarcasmo visual.`;
+      }
+
+      return null;
+    }
+
+    function generateAIResponse(userText) {
+      const normalized = userText.trim().toLowerCase();
+      const map = state.knowledge.responses || DEFAULT_KNOWLEDGE.responses;
+
+      if (map[normalized]) {
+        return map[normalized];
+      }
+
+      for (const [key, val] of Object.entries(map)) {
+        if (normalized.includes(key)) {
+          return val;
+        }
+      }
+
+      if (normalized.includes("oi") || normalized.includes("olá") || normalized.includes("ola")) {
+        return "Olá! Estou pronto. Você pode me pedir códigos em Python, HTML, JS, Go ou perguntar sobre minha arquitetura de 70M parâmetros.";
+      }
+
+      return `Nasser 1.0 analisou "${userText}". Esse tópico ainda não está nos meus 124 fatos fixos, mas você pode usar os botões rápidos abaixo ou importar um modelo .json expandido.`;
+    }
+
+    function createNewConversation() {
+      const id = "conv_" + Date.now();
+      state.conversations[id] = {
+        id,
+        title: "Nova Conversa",
+        updatedAt: Date.now(),
+        messages: [
+          {
+            sender: "ai",
+            text: "Nova sessão iniciada no Nasser 1.0. Em que posso ajudar agora?",
+            isNonsense: false
+          }
+        ]
+      };
+      state.currentConvId = id;
+      editingConvId = null;
+      persistState();
+      renderAll();
+    }
+
+    function selectConversation(id) {
+      if (!state.conversations[id]) return;
+      state.currentConvId = id;
+      editingConvId = null;
+      persistState();
+      renderAll();
+    }
+
+    function deleteConversation(id) {
+      delete state.conversations[id];
+      const keys = Object.keys(state.conversations);
+      if (keys.length === 0) {
+        createNewConversation();
+        return;
+      }
+      if (state.currentConvId === id) {
+        state.currentConvId = keys[0];
+      }
+      if (editingConvId === id) {
+        editingConvId = null;
+      }
+      persistState();
+      renderAll();
+    }
+
+    function saveConversationTitle(id, newTitle) {
+      const trimmed = newTitle.trim();
+      if (trimmed && state.conversations[id]) {
+        state.conversations[id].title = trimmed;
+        state.conversations[id].updatedAt = Date.now();
+      }
+      editingConvId = null;
+      persistState();
+      renderSidebar();
+    }
+
+    function renderSidebar() {
+      const listEl = document.getElementById("conversationList");
+      listEl.innerHTML = "";
+
+      const sorted = Object.values(state.conversations).sort((a, b) => b.updatedAt - a.updatedAt);
+
+      sorted.forEach((conv) => {
+        const item = document.createElement("div");
+        item.className = "conv-item" + (conv.id === state.currentConvId ? " active" : "");
+
+        if (editingConvId === conv.id) {
+          const renameForm = document.createElement("form");
+          renameForm.className = "rename-form";
+
+          const input = document.createElement("input");
+          input.type = "text";
+          input.className = "rename-input";
+          input.value = conv.title;
+          input.required = true;
+
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "submit";
+          saveBtn.className = "rename-save-btn";
+          saveBtn.textContent = "OK";
+
+          renameForm.appendChild(input);
+          renameForm.appendChild(saveBtn);
+
+          renameForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            saveConversationTitle(conv.id, input.value);
+          });
+
+          item.appendChild(renameForm);
+          listEl.appendChild(item);
+          setTimeout(() => input.focus(), 0);
+          return;
+        }
+
+        // Form wrapper for selecting conversation
+        const selectForm = document.createElement("form");
+        selectForm.className = "conv-select-form";
+
+        const selectBtn = document.createElement("button");
+        selectBtn.type = "submit";
+        selectBtn.className = "conv-select-btn";
+        selectBtn.textContent = conv.title;
+        selectBtn.title = conv.title;
+
+        selectForm.appendChild(selectBtn);
+        selectForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          selectConversation(conv.id);
+        });
+
+        // Action forms (Edit & Delete)
+        const actionsWrap = document.createElement("div");
+        actionsWrap.className = "conv-actions";
+
+        const editForm = document.createElement("form");
+        editForm.className = "conv-action-form";
+        const editBtn = document.createElement("button");
+        editBtn.type = "submit";
+        editBtn.className = "conv-action-btn";
+        editBtn.title = "Renomear conversa";
+        editBtn.textContent = "✏️";
+        editForm.appendChild(editBtn);
+        editForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          editingConvId = conv.id;
+          renderSidebar();
+        });
+
+        const delForm = document.createElement("form");
+        delForm.className = "conv-action-form";
+        const delBtn = document.createElement("button");
+        delBtn.type = "submit";
+        delBtn.className = "conv-action-btn delete";
+        delBtn.title = "Excluir conversa";
+        delBtn.textContent = "🗑️";
+        delForm.appendChild(delBtn);
+        delForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          deleteConversation(conv.id);
+        });
+
+        actionsWrap.appendChild(editForm);
+        actionsWrap.appendChild(delForm);
+
+        item.appendChild(selectForm);
+        item.appendChild(actionsWrap);
+        listEl.appendChild(item);
+      });
+    }
+
+    function formatMessageHTML(text) {
+      const escaped = text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      return escaped.replace(/```(\w+)?\n([\s\S]*?)```/g, "<pre><code>$2</code></pre>");
+    }
+
+    function renderChat() {
+      const chatBox = document.getElementById("chatBox");
+      chatBox.innerHTML = "";
+      const conv = state.conversations[state.currentConvId];
+      if (!conv) return;
+
+      conv.messages.forEach((msg) => {
+        const div = document.createElement("div");
+        div.className = `msg ${msg.sender}${msg.isNonsense ? " nonsense" : ""}`;
+        div.innerHTML = formatMessageHTML(msg.text);
+        chatBox.appendChild(div);
+      });
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function renderAll() {
+      renderSidebar();
+      renderChat();
+    }
+
+    function handleUserSubmission(rawText) {
+      const text = rawText.trim();
+      if (!text) return;
+
+      const conv = state.conversations[state.currentConvId];
+      if (!conv) return;
+
+      if (conv.title === "Nova Conversa") {
+        conv.title = text.length > 26 ? text.slice(0, 26) + "..." : text;
+      }
+
+      conv.messages.push({ sender: "user", text, isNonsense: false });
+      conv.updatedAt = Date.now();
+
+      const nonsenseReason = analyzeNonsense(text);
+      if (nonsenseReason) {
+        conv.messages.push({
+          sender: "ai",
+          text: `🤔 [Diagnóstico de Entrada]: ${nonsenseReason}`,
+          isNonsense: true
+        });
+      } else {
+        const reply = generateAIResponse(text);
+        conv.messages.push({
+          sender: "ai",
+          text: reply,
+          isNonsense: false
+        });
+      }
+
+      persistState();
+      renderAll();
+    }
+
+    // Direct event listeners on forms and controls
+    const chatForm = document.getElementById("chatForm");
+    const userInput = document.getElementById("userInput");
+
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const value = userInput.value;
+      userInput.value = "";
+      handleUserSubmission(value);
+    });
+
+    const newChatForm = document.getElementById("newChatForm");
+    newChatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      createNewConversation();
+    });
+
+    document.querySelectorAll(".quick-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const promptText = btn.getAttribute("data-prompt");
+        handleUserSubmission(promptText);
+      });
+    });
+
+    document.getElementById("clearChatBtn").addEventListener("click", () => {
+      const conv = state.conversations[state.currentConvId];
+      if (!conv) return;
+      conv.messages = [
+        {
+          sender: "ai",
+          text: "Chat limpo. Como posso ajudar?",
+          isNonsense: false
+        }
+      ];
+      conv.updatedAt = Date.now();
+      persistState();
+      renderAll();
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "nasser-1.0-modelo-e-conversas.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    const importFileInput = document.getElementById("importFileInput");
+    document.getElementById("importBtn").addEventListener("click", () => {
+      importFileInput.click();
+    });
+
+    importFileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const imported = JSON.parse(evt.target.result);
+          if (imported.conversations && imported.currentConvId) {
+            state = imported;
+            persistState();
+            renderAll();
+          } else if (imported.responses) {
+            state.knowledge = imported;
+            persistState();
+            alert("Base de conhecimento importada com sucesso!");
+          } else {
+            alert("Arquivo JSON inválido para o Nasser 1.0.");
+          }
+        } catch (err) {
+          alert("Erro ao ler o arquivo JSON.");
+        }
+      };
+      reader.readAsText(file);
+      importFileInput.value = "";
+    });
+
+    // Initial render
+    persistState();
+    renderAll();
+  </script>
+</body>
+</html>
